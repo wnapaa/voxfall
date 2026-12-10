@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOXFALL — Block Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --cyan: #00f0ff;
+  --magenta: #ff00aa;
+  --gold: #ffcc00;
+  --dark: #0a0a12;
+  --panel: rgba(8, 8, 20, 0.85);
+}
+
+body {
+  background: var(--dark);
+  overflow: hidden;
+  font-family: 'Rajdhani', sans-serif;
+  color: #fff;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas { display: block; }
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* ─── HUD ─── */
+#hud {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 24px 32px;
+  pointer-events: none;
+}
+
+#hud > * { pointer-events: auto; }
+
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.game-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 8px;
+  background: linear-gradient(135deg, var(--cyan), var(--magenta));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 20px rgba(0,240,255,0.3));
+}
+
+.game-subtitle {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 6px;
+  color: rgba(255,255,255,0.3);
+  text-transform: uppercase;
+}
+
+.hud-right {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.stat-box {
+  text-align: center;
+  padding: 12px 20px;
+  background: var(--panel);
+  border: 1px solid rgba(0,240,255,0.15);
+  border-radius: 8px;
+  backdrop-filter: blur(20px);
+  min-width: 100px;
+}
+
+.stat-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: rgba(255,255,255,0.4);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cyan);
+  text-shadow: 0 0 15px rgba(0,240,255,0.4);
+}
+
+.stat-value.gold { color: var(--gold); text-shadow: 0 0 15px rgba(255,204,0,0.4); }
+
+/* ─── BOTTOM CONTROLS ─── */
+#bottom-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 24px 32px;
+  pointer-events: none;
+}
+
+#bottom-bar > * { pointer-events: auto; }
+
+.controls-hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.key-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.key-row {
+  display: flex;
+  gap: 4px;
+}
+
+.key {
+  width: 36px;
+  height: 36px;
+  background: var(--panel);
+  border: 1px solid rgba(0,240,255,0.2);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: rgba(255,255,255,0.5);
+  transition: all 0.15s;
+}
+
+.key.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0,240,255,0.3), inset 0 0 12px rgba(0,240,255,0.1);
+}
+
+.btn {
+  padding: 10px 24px;
+  background: var(--panel);
+  border: 1px solid rgba(0,240,255,0.2);
+  border-radius: 8px;
+  color: rgba(255,255,255,0.6);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  backdrop-filter: blur(20px);
+}
+
+.btn:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 20px rgba(0,240,255,0.2);
+}
+
+.action-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+/* ─── OVERLAYS ─── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5,5,15,0.92);
+  backdrop-filter: blur(30px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.overlay-content {
+  text-align: center;
+  max-width: 480px;
+  padding: 40px;
+}
+
+.overlay-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, var(--cyan), var(--magenta));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.overlay-sub {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 18px;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 40px;
+  line-height: 1.6;
+}
+
+.overlay-btn {
+  padding: 16px 48px;
+  background: transparent;
+  border: 2px solid var(--cyan);
+  border-radius: 50px;
+  color: var(--cyan);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.overlay-btn:hover {
+  background: var(--cyan);
+  color: var(--dark);
+  box-shadow: 0 0 40px rgba(0,240,255,0.4), 0 0 80px rgba(0,240,255,0.2);
+}
+
+.overlay-btn + .overlay-btn {
+  margin-left: 16px;
+}
+
+.level-complete-stars {
+  font-size: 40px;
+  margin-bottom: 20px;
+  letter-spacing: 8px;
+}
+
+.level-complete-stats {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-bottom: 32px;
+}
+
+.lc-stat { text-align: center; }
+
+.lc-stat-val {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.lc-stat-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.4);
+  text-transform: uppercase;
+}
+
+/* ─── MOBILE D-PAD ─── */
+#mobile-dpad {
+  display: none;
+  position: fixed;
+  bottom: 130px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  touch-action: none;
+}
+
+/* Rotated 45° so each arrow points along the board's diagonal axes (the camera views the board isometrically) */
+.dpad-grid {
+  display: grid;
+  grid-template-columns: 60px 60px 60px;
+  grid-template-rows: 60px 60px 60px;
+  gap: 4px;
+  transform: rotate(45deg);
+}
+
+.dpad-btn {
+  width: 60px;
+  height: 60px;
+  background: rgba(0,240,255,0.08);
+  border: 1px solid rgba(0,240,255,0.25);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cyan);
+  font-size: 22px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.dpad-btn:active {
+  background: rgba(0,240,255,0.25);
+  box-shadow: 0 0 20px rgba(0,240,255,0.3);
+}
+
+.dpad-empty { visibility: hidden; }
+
+@media (max-width: 768px) {
+  #mobile-dpad { display: block; }
+  .controls-hint { display: none !important; }
+  .game-title { font-size: 20px; letter-spacing: 4px; }
+  .stat-box { padding: 8px 12px; min-width: 70px; }
+  .stat-value { font-size: 16px; }
+  #hud { padding: 16px; }
+  #bottom-bar { padding: 16px; }
+}
+
+/* Any touch-capable device (iPads, tablets, touch laptops) gets the D-pad regardless of screen width */
+@media (any-pointer: coarse) {
+  #mobile-dpad { display: block; }
+  .controls-hint { display: none !important; }
+}
+/* Large touch screens: park the D-pad bottom-left, clear of the board */
+@media (max-width: 500px) {
+  .dpad-grid { grid-template-columns: 52px 52px 52px; grid-template-rows: 52px 52px 52px; }
+  .dpad-btn { width: 52px; height: 52px; }
+  #mobile-dpad { bottom: 110px; }
+}
+@media (any-pointer: coarse) and (min-width: 769px) {
+  #mobile-dpad { left: 70px; bottom: 70px; transform: none; }
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.level-btn {
+  width: 56px; height: 56px;
+  background: var(--panel);
+  border: 1px solid rgba(0,240,255,0.15);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 16px; font-weight: 700;
+  color: rgba(255,255,255,0.4);
+  cursor: pointer; transition: all 0.2s;
+}
+.level-btn.unlocked { color: var(--cyan); border-color: rgba(0,240,255,0.3); }
+.level-btn.unlocked:hover { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0,240,255,0.3); transform: scale(1.1); }
+.level-btn.current { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 20px rgba(255,204,0,0.3); }
+.level-btn.locked { cursor: not-allowed; opacity: 0.3; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="game-title">VOXFALL</div>
+    <div class="game-subtitle">block puzzle</div>
+  </div>
+  <div class="hud-right">
+    <div class="stat-box"><div class="stat-label">Level</div><div class="stat-value" id="level-display">01</div></div>
+    <div class="stat-box"><div class="stat-label">Moves</div><div class="stat-value gold" id="moves-display">0</div></div>
+  </div>
+</div>
+
+<div id="bottom-bar">
+  <div class="controls-hint">
+    <div class="key-hint">
+      <div class="key-row"><div class="key" id="key-up">W</div></div>
+      <div class="key-row">
+        <div class="key" id="key-left">A</div>
+        <div class="key" id="key-down">S</div>
+        <div class="key" id="key-right">D</div>
+      </div>
+    </div>
+  </div>
+  <div class="action-buttons">
+    <button class="btn" onclick="game.undoMove()">↺ UNDO</button>
+    <button class="btn" onclick="game.restartLevel()">⟳ RESTART</button>
+    <button class="btn" onclick="showOverlay('level-select')">☰ LEVELS</button>
+  </div>
+</div>
+
+<div id="mobile-dpad">
+  <div class="dpad-grid">
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" onpointerdown="event.preventDefault();game.handleInput('up')" aria-label="up"><svg viewBox="0 0 24 24" width="24" height="24" style="transform:rotate(0deg)"><path d="M12 4l8 13H4z" fill="currentColor"/></svg></div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" onpointerdown="event.preventDefault();game.handleInput('left')" aria-label="left"><svg viewBox="0 0 24 24" width="24" height="24" style="transform:rotate(270deg)"><path d="M12 4l8 13H4z" fill="currentColor"/></svg></div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" onpointerdown="event.preventDefault();game.handleInput('right')" aria-label="right"><svg viewBox="0 0 24 24" width="24" height="24" style="transform:rotate(90deg)"><path d="M12 4l8 13H4z" fill="currentColor"/></svg></div>
+    <div class="dpad-empty"></div>
+    <div class="dpad-btn" onpointerdown="event.preventDefault();game.handleInput('down')" aria-label="down"><svg viewBox="0 0 24 24" width="24" height="24" style="transform:rotate(180deg)"><path d="M12 4l8 13H4z" fill="currentColor"/></svg></div>
+    <div class="dpad-empty"></div>
+  </div>
+</div>
+
+<div class="overlay active" id="overlay-start">
+  <div class="overlay-content">
+    <div class="overlay-title">VOXFALL</div>
+    <div class="overlay-sub">Roll the block across the void. Stand it upright on the goal to descend.<br>Careful — one wrong move and you fall into the abyss.</div>
+    <button class="overlay-btn" onclick="startGame()">BEGIN</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-complete">
+  <div class="overlay-content">
+    <div class="level-complete-stars" id="lc-stars"></div>
+    <div class="overlay-title" style="font-size:36px;">LEVEL CLEAR</div>
+    <div class="level-complete-stats">
+      <div class="lc-stat"><div class="lc-stat-val" id="lc-moves">0</div><div class="lc-stat-label">Moves</div></div>
+      <div class="lc-stat"><div class="lc-stat-val" id="lc-par">0</div><div class="lc-stat-label">Par</div></div>
+    </div>
+    <button class="overlay-btn" onclick="nextLevel()">NEXT LEVEL</button>
+    <button class="overlay-btn" onclick="showOverlay('level-select')" style="border-color:rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);">LEVELS</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-gameover">
+  <div class="overlay-content">
+    <div class="overlay-title" style="font-size:36px; background:linear-gradient(135deg,#ff4444,#ff00aa); -webkit-background-clip:text; background-clip:text;">FALLEN</div>
+    <div class="overlay-sub">The block tumbled into the void.</div>
+    <button class="overlay-btn" onclick="game.restartLevel(); hideAllOverlays();">TRY AGAIN</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-level-select">
+  <div class="overlay-content">
+    <div class="overlay-title" style="font-size:28px;">SELECT LEVEL</div>
+    <div class="overlay-sub">Choose your challenge</div>
+    <div class="level-grid" id="level-grid"></div>
+    <button class="overlay-btn" onclick="hideAllOverlays()" style="border-color:rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-size:11px;">BACK</button>
+  </div>
+</div>
+
+<div id="game-container"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+//  VOXFALL — with proper edge-pivot rolling physics
+// ═══════════════════════════════════════════════════════
+
+const TILE_H = 0.3;
+const BLOCK_W = 0.88;
+const BLOCK_H = 1.76;
+const HW = BLOCK_W / 2;  // half width
+const HH = BLOCK_H / 2;  // half height
+const TILE_TOP = TILE_H / 2;
+const REST_Y = TILE_H / 2 + 0.035;   // the block rests just above each tile's glow plate and switch markers
+const ROLL_MS = 190;
+const ROLL_EASE = t => t*t*(2-t);    // starts gently and lands with a little weight
+const DIRV = {right:new THREE.Vector3(1,0,0), left:new THREE.Vector3(-1,0,0), down:new THREE.Vector3(0,0,1), up:new THREE.Vector3(0,0,-1)};
+
+// Every level below is verified solvable by a breadth-first solver; par = optimal moves.
+const LEVELS = [
+  {name:'First Steps',grid:[[1,1,1,0,0,0,0,0,0,0],[1,1,1,1,1,1,0,0,0,0],[1,1,1,1,1,1,1,1,1,0],[0,1,1,1,1,1,1,1,1,1],[0,0,0,0,0,1,1,2,1,1],[0,0,0,0,0,0,1,1,1,0]],start:{x:1,z:1},goal:{x:7,z:4},par:7},
+  {name:'Crossroads',grid:[[0,0,1,1,1,0,0,0],[0,0,1,1,1,0,0,0],[1,1,1,1,1,1,1,0],[1,1,1,3,1,1,1,0],[1,1,1,1,1,1,1,0],[0,0,1,1,1,0,0,0],[0,0,1,2,1,0,0,0]],start:{x:3,z:0},goal:{x:3,z:6},par:6},
+  {name:'Bridgework',grid:[[1,1,1,1,0,0,0,0,0,0,0],[1,1,1,1,0,0,0,0,0,0,0],[1,1,4,1,5,5,1,1,1,1,0],[0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,1,1,1,0]],start:{x:1,z:1},goal:{x:9,z:3},par:12,switches:[{x:2,z:2,bridges:[[4,2],[5,2]],type:'toggle'}]},
+  {name:'Thin Ice',grid:[[1,1,1,1,0,0,0,0,0,0],[1,1,1,1,0,0,0,0,0,0],[1,1,1,1,3,3,3,3,1,1],[1,1,1,1,3,3,3,3,1,1],[0,0,0,0,0,0,1,1,1,1],[0,0,0,0,0,0,1,1,1,1],[0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,1,1,1,1]],start:{x:1,z:1},goal:{x:8,z:6},par:13},
+  {name:'Glass Garden',grid:[[1,1,1,1,1,1,1],[1,1,1,3,1,1,1],[1,1,3,3,3,1,1],[1,3,3,0,3,3,1],[1,1,3,3,3,1,1],[1,1,1,3,1,1,1],[1,1,1,1,1,2,1]],start:{x:0,z:0},goal:{x:5,z:6},par:8},
+  {name:'Serpent',grid:[[1,1,1,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,1,1,1,0,0,0,0],[1,1,1,0,0,0,0,1,1,0,0,0],[0,0,0,0,0,0,0,1,1,0,0,0],[0,0,1,1,1,1,1,1,1,0,0,0],[0,0,1,1,0,0,0,0,0,0,0,0],[0,0,1,1,1,1,1,1,1,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0],[0,0,0,0,0,0,0,1,1,1,0,0],[0,0,0,0,0,0,0,1,2,1,0,0],[0,0,0,0,0,0,0,1,1,1,0,0]],start:{x:1,z:1},goal:{x:8,z:9},par:17},
+  {name:'Twin Switch',grid:[[1,1,1,1,0,0,0,0,0,0,0,0,0],[1,1,4,1,5,5,1,1,1,0,0,0,0],[1,1,1,1,0,0,1,1,1,1,0,0,0],[0,0,0,0,0,0,1,4,1,1,0,0,0],[0,0,0,0,0,0,1,1,1,1,0,0,0],[0,0,0,0,0,0,0,0,5,5,0,0,0],[0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,1,1,1,1,0,0],[0,0,0,0,0,0,0,0,1,2,1,0,0],[0,0,0,0,0,0,0,0,1,1,1,0,0]],start:{x:1,z:1},goal:{x:9,z:8},par:14,switches:[{x:2,z:1,bridges:[[4,1],[5,1]],type:'toggle'},{x:7,z:3,bridges:[[8,5],[9,5]],type:'toggle'}]},
+  {name:'Descent',grid:[[1,1,1,0,0,0,0,0,0,0],[1,1,1,0,0,0,0,0,0,0],[1,1,1,0,0,0,0,0,0,0],[0,3,3,3,3,0,0,0,0,0],[0,3,3,3,3,0,0,0,0,0],[0,1,1,1,1,1,1,1,0,0],[0,0,0,3,3,3,3,1,0,0],[0,0,0,3,3,3,3,1,0,0],[0,0,0,0,0,1,1,1,1,0],[0,0,0,0,0,1,1,2,1,0],[0,0,0,0,0,1,1,1,1,0]],start:{x:1,z:1},goal:{x:7,z:9},par:15},
+  {name:'Hook',grid:[[0,0,0,1,1,1,1,1,1,1,0,0],[1,1,1,1,0,0,0,0,1,1,1,0],[1,1,1,1,0,0,0,0,1,1,1,1],[1,1,1,0,0,0,0,0,1,1,1,1],[0,0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,0,1,1,1,1],[0,0,0,0,0,0,0,0,0,1,1,1]],start:{x:1,z:2},goal:{x:10,z:4},par:23},
+  {name:'The Long Way',grid:[[0,0,0,0,0,0,1,1,1,1,1,1,0,0,0],[1,1,1,1,0,0,1,1,0,0,1,1,0,0,0],[1,1,1,1,1,1,1,1,1,1,0,1,1,1,0],[1,1,1,1,0,0,0,0,0,0,0,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,0,0,0,0,1,1,1,1]],start:{x:1,z:2},goal:{x:13,z:4},par:26},
+  // ── Levels 11-20: heavy switches (X tiles) only trigger when the block stands on them ──
+  {name:'Long Fall',grid:[[1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,3,3,3,3,3,0,0,0,0,0],[0,0,0,0,1,3,3,3,3,3,0,0,0,0,0],[0,0,0,0,1,3,3,3,3,3,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,1,1,1,2,1,0],[0,0,0,0,0,0,0,0,0,1,1,1,1,1,0]],start:{x:1,z:1},goal:{x:12,z:6},par:13},
+  {name:'Pressure',grid:[[1,1,1,1,0,0,0,0,0,0,0,0],[1,1,1,1,0,0,0,0,0,0,0,0],[1,1,1,7,1,1,5,5,1,1,1,1],[0,0,0,0,0,0,1,1,0,0,1,1],[0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,0,1,1,1,1]],start:{x:1,z:1},goal:{x:10,z:5},par:16,switches:[{x:3,z:2,bridges:[[6,2],[7,2]],type:'toggle'}]},
+  {name:'Shards',grid:[[0,0,0,0,0,1,1,1,1,0,0,0],[1,1,1,1,0,1,3,3,1,0,0,0],[1,1,1,1,3,3,0,0,3,3,1,0],[1,1,1,1,3,3,0,0,3,3,1,1],[0,0,0,0,0,1,3,3,1,1,1,1],[0,0,0,0,0,1,1,1,1,0,1,2],[0,0,0,0,0,0,0,0,0,0,1,1]],start:{x:1,z:1},goal:{x:11,z:5},par:14},
+  {name:'Labyrinth',grid:[[1,1,1,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,1,1,1,0,0,0,0,0,0],[1,1,1,0,1,0,0,1,0,0,0,0,0,0],[0,0,0,0,1,0,0,1,0,0,0,0,0,0],[0,0,0,0,1,1,1,1,0,0,1,1,0,0],[0,0,0,0,1,0,0,0,0,1,1,1,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,0,0],[0,0,0,0,1,1,1,1,1,1,4,0,0,0],[0,0,0,0,0,0,0,0,0,0,5,0,0,0],[0,0,0,0,0,0,0,0,0,0,5,0,0,0],[0,0,0,0,0,0,0,0,0,0,1,1,1,2],[0,0,0,0,0,0,0,0,0,0,0,0,0,0]],start:{x:1,z:1},goal:{x:13,z:10},par:14,switches:[{x:10,z:7,bridges:[[10,8],[10,9]],type:'toggle'}]},
+  {name:'Gauntlet',grid:[[1,1,1,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,1,0,0,0,0,0,0,0,0],[1,1,1,1,3,1,0,0,0,0,0,0,0,0],[0,0,0,1,3,1,1,1,1,0,0,0,0,0],[0,0,0,1,1,1,3,7,1,0,0,0,0,0],[0,0,0,0,0,0,1,1,5,5,5,1,1,1],[0,0,0,0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,0,0,0,0,1,1,1]],start:{x:1,z:1},goal:{x:12,z:6},par:19,switches:[{x:7,z:4,bridges:[[8,5],[9,5],[10,5]],type:'toggle'}]},
+  {name:'Lockstep',grid:[[1,1,1,1,0,0,0,0,0,0,0,0,0,0],[1,1,4,1,5,5,1,1,1,1,0,0,0,0],[1,1,1,1,0,0,0,1,0,1,0,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0,0],[0,0,0,0,0,0,0,1,4,1,0,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0,0],[0,0,0,0,0,0,0,0,0,5,5,0,0,0],[0,0,0,0,0,0,0,0,0,1,1,1,1,0],[0,0,0,0,0,0,0,0,0,1,1,1,1,0],[0,0,0,0,0,0,0,0,0,0,1,1,2,1],[0,0,0,0,0,0,0,0,0,0,1,1,1,1]],start:{x:1,z:1},goal:{x:12,z:9},par:20,switches:[{x:2,z:1,bridges:[[4,1],[5,1]],type:'toggle'},{x:8,z:4,bridges:[[4,1],[5,1],[9,6],[10,6]],type:'toggle'}]},
+  {name:'Ascent',grid:[[1,1,1,1,0,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,1,1,0,0,0,0,0,0,0,0],[1,1,1,1,4,1,1,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,5,5,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,1,1,1,1,0,0,0,0],[0,0,0,0,0,0,0,1,3,3,3,3,1,0,0],[0,0,0,0,0,0,0,1,3,3,3,3,1,0,0],[0,0,0,0,0,0,0,1,1,1,7,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,0,5,5,0,0],[0,0,0,0,0,0,0,0,0,0,1,1,1,1,0],[0,0,0,0,0,0,0,0,0,0,1,1,2,1,0],[0,0,0,0,0,0,0,0,0,0,1,1,1,1,0]],start:{x:1,z:1},goal:{x:12,z:10},par:22,switches:[{x:4,z:2,bridges:[[6,3],[7,3]],type:'toggle'},{x:10,z:7,bridges:[[11,8],[12,8]],type:'toggle'}]},
+  {name:'Brittle Bridge',grid:[[1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,0],[1,1,1,1,0,0,0,0,0,0,1,1,0,0,1,0],[1,1,1,3,3,3,3,3,3,3,3,1,0,0,1,0],[0,0,0,3,3,3,3,3,3,3,3,1,0,0,1,0],[0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1],[0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1]],start:{x:1,z:1},goal:{x:15,z:5},par:27},
+  {name:'Hammer',grid:[[1,1,1,1,1,1,0,0,0,0,0,0],[1,1,1,1,1,1,0,0,0,0,0,0],[1,1,1,1,1,1,0,0,0,0,0,0],[0,0,0,0,1,1,0,0,0,0,0,0],[0,0,0,0,1,1,7,1,1,1,0,0],[0,0,0,0,0,0,0,0,1,1,0,0],[0,0,0,0,1,1,1,1,5,5,1,1],[0,0,0,0,0,0,0,0,0,0,1,1],[0,0,0,0,0,0,0,0,0,1,2,1],[0,0,0,0,0,0,0,0,0,1,1,1]],start:{x:1,z:1},goal:{x:10,z:8},par:35,switches:[{x:6,z:4,bridges:[[8,6],[9,6]],type:'toggle'}]},
+  {name:'Summit',grid:[[1,1,1,1,0,0,0,0,0,0,0,0,0,0],[1,1,1,4,0,0,0,0,0,0,0,0,0,0],[1,1,1,1,1,5,5,1,1,1,1,0,0,0],[0,0,0,0,0,0,0,1,1,0,1,0,0,0],[0,0,0,1,1,1,1,7,1,1,1,0,0,0],[0,0,0,1,1,0,0,0,0,0,0,0,0,0],[0,0,0,1,1,1,1,1,5,5,1,1,1,0],[0,0,0,0,0,0,0,0,0,0,0,1,1,0],[0,0,0,0,0,0,0,0,0,0,0,1,2,1],[0,0,0,0,0,0,0,0,0,0,0,1,1,1]],start:{x:1,z:1},goal:{x:12,z:8},par:42,switches:[{x:3,z:1,bridges:[[5,2],[6,2]],type:'toggle'},{x:7,z:4,bridges:[[8,6],[9,6]],type:'toggle'}]},
+];
+
+// ─── Audio ───
+class Audio_ {
+  constructor(){this.c=null;this.on=false}
+  init(){if(this.on)return;try{this.c=new(window.AudioContext||window.webkitAudioContext)();this.on=true}catch(e){}}
+  play(t){
+    if(!this.on)this.init();if(!this.c)return;
+    const n=this.c.currentTime,o=this.c.createOscillator(),g=this.c.createGain();
+    o.connect(g);g.connect(this.c.destination);
+    switch(t){
+      case'move':o.type='sine';o.frequency.setValueAtTime(260,n);o.frequency.exponentialRampToValueAtTime(200,n+.06);g.gain.setValueAtTime(.07,n);g.gain.exponentialRampToValueAtTime(.001,n+.08);o.start(n);o.stop(n+.08);break;
+      case'land':o.type='triangle';o.frequency.setValueAtTime(120,n);o.frequency.exponentialRampToValueAtTime(80,n+.1);g.gain.setValueAtTime(.15,n);g.gain.exponentialRampToValueAtTime(.001,n+.12);o.start(n);o.stop(n+.12);break;
+      case'fall':o.type='sawtooth';o.frequency.setValueAtTime(300,n);o.frequency.exponentialRampToValueAtTime(30,n+1.2);g.gain.setValueAtTime(.1,n);g.gain.exponentialRampToValueAtTime(.001,n+1.2);o.start(n);o.stop(n+1.2);break;
+      case'win':[0,.12,.24,.4].forEach((tt,i)=>{const oo=this.c.createOscillator(),gg=this.c.createGain();oo.connect(gg);gg.connect(this.c.destination);oo.type='sine';oo.frequency.setValueAtTime([523,659,784,1047][i],n+tt);gg.gain.setValueAtTime(.09,n+tt);gg.gain.exponentialRampToValueAtTime(.001,n+tt+.3);oo.start(n+tt);oo.stop(n+tt+.3)});break;
+      case'switch':o.type='square';o.frequency.setValueAtTime(880,n);o.frequency.exponentialRampToValueAtTime(1320,n+.08);g.gain.setValueAtTime(.05,n);g.gain.exponentialRampToValueAtTime(.001,n+.12);o.start(n);o.stop(n+.12);break;
+      case'crack':o.type='sawtooth';o.frequency.setValueAtTime(150,n);g.gain.setValueAtTime(.1,n);g.gain.exponentialRampToValueAtTime(.001,n+.15);o.start(n);o.stop(n+.15);break;
+    }
+  }
+}
+const audio = new Audio_();
+
+// ═══════════════════════════════════════════
+//  GAME
+// ═══════════════════════════════════════════
+class Game {
+  constructor() {
+    this.currentLevel = 0;
+    this.moves = 0;
+    this.moveHistory = [];
+    this.isAnimating = false;
+    this.gameActive = false;
+    this.unlockedLevels = parseInt(localStorage.getItem('voxfall_unlocked')||'1');
+    this.block = {x:0,z:0,orientation:'standing'};
+
+    // THREE objects
+    this.blockPivot = null;   // group at the pivot edge, rotates during roll
+    this.blockInner = null;   // child of pivot, offsets block geometry
+    this.tileMeshes = [];
+    this.tileGroup = null;
+    this.goalParticles = null;
+    this.gridState = [];
+    this.bridgeStates = {};
+    this.co = {x:0,z:0}; // center offset
+
+    this.clock = new THREE.Clock();
+    this._init();
+  }
+
+  _init() {
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x0a0a12, 0.012);
+
+    this.camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 200);
+    this.camera.position.set(12,14,12);
+    this.camera.lookAt(0,0,0);
+
+    this.renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
+    this.renderer.setSize(innerWidth,innerHeight);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    document.getElementById('game-container').appendChild(this.renderer.domElement);
+
+    this.scene.add(new THREE.AmbientLight(0x334466,0.6));
+    const d=new THREE.DirectionalLight(0xffeedd,1);
+    d.position.set(8,16,8); d.castShadow=true;
+    d.shadow.mapSize.set(2048,2048);
+    d.shadow.camera.near=.1;d.shadow.camera.far=50;
+    d.shadow.camera.left=-15;d.shadow.camera.right=15;
+    d.shadow.camera.top=15;d.shadow.camera.bottom=-15;
+    d.shadow.bias=-0.001;
+    this.scene.add(d);
+    const r=new THREE.DirectionalLight(0x00f0ff,0.3);r.position.set(-5,3,-5);this.scene.add(r);
+    const m=new THREE.PointLight(0xff00aa,0.4,30);m.position.set(-8,5,8);this.scene.add(m);
+
+    // Background stars
+    const cnt=500,geo=new THREE.BufferGeometry(),p=new Float32Array(cnt*3),cl=new Float32Array(cnt*3);
+    for(let i=0;i<cnt;i++){p[i*3]=(Math.random()-.5)*100;p[i*3+1]=(Math.random()-.5)*60-10;p[i*3+2]=(Math.random()-.5)*100;const c=Math.random()>.5?new THREE.Color(0x00f0ff):new THREE.Color(0xff00aa);cl[i*3]=c.r;cl[i*3+1]=c.g;cl[i*3+2]=c.b;}
+    geo.setAttribute('position',new THREE.BufferAttribute(p,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(cl,3));
+    this.bgP=new THREE.Points(geo,new THREE.PointsMaterial({size:.15,vertexColors:true,transparent:true,opacity:.6,blending:THREE.AdditiveBlending}));
+    this.scene.add(this.bgP);
+
+    addEventListener('resize',()=>this.onResize());
+    addEventListener('keydown',e=>this.onKey(e));
+    addEventListener('keyup',()=>document.querySelectorAll('.key').forEach(k=>k.classList.remove('active')));
+
+    // Swipe to roll. The camera looks at the board diagonally, so each board direction
+    // is a screen diagonal: down-right = right(+x), down-left = down(+z), up-right = up(-z), up-left = left(-x).
+    const cv=this.renderer.domElement; cv.style.touchAction='none';
+    let ts=null;
+    cv.addEventListener('touchstart',e=>{ts=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+    cv.addEventListener('touchend',e=>{
+      if(!ts)return; const t=e.changedTouches[0],dx=t.clientX-ts.x,dy=t.clientY-ts.y; ts=null;
+      if(Math.hypot(dx,dy)<24||document.querySelector('.overlay.active'))return;
+      this.handleInput(dx>0?(dy>0?'right':'up'):(dy>0?'down':'left'));
+    },{passive:true});
+    this._frame();
+    this._loop();
+  }
+
+  // ─── LEVEL ───
+  loadLevel(i) {
+    this.currentLevel=i; this.moves=0; this.moveHistory=[];
+    this.isAnimating=false; this.gameActive=true; this.bridgeStates={};
+    this.animId=(this.animId||0)+1; this.queued=null;   // stops leftover animations from a restarted level
+    document.getElementById('level-display').textContent=String(i+1).padStart(2,'0');
+    document.getElementById('moves-display').textContent='0';
+
+    if(this.tileGroup)this.scene.remove(this.tileGroup);
+    if(this.blockPivot)this.scene.remove(this.blockPivot);
+    if(this.goalParticles)this.scene.remove(this.goalParticles);
+    this.tileMeshes=[]; this.tileGroup=new THREE.Group();
+
+    const lv=LEVELS[i], rows=lv.grid.length, cols=lv.grid[0].length;
+    this.gridState=lv.grid.map(r=>[...r]);
+    if(lv.switches) lv.switches.forEach(s=>s.bridges.forEach(b=>{this.bridgeStates[b[0]+','+b[1]]=false}));
+
+    const cx=(cols-1)/2, cz=(rows-1)/2;
+    this.co={x:cx,z:cz};
+
+    for(let z=0;z<rows;z++) for(let x=0;x<cols;x++){
+      const t=this.gridState[z][x]; if(!t)continue;
+      const tile=this._tile(t); tile.userData={gridX:x,gridZ:z,type:t};
+      tile.position.set(x-cx,0,z-cz);
+      if(t===5&&!this.bridgeStates[x+','+z]){tile.visible=false;tile.userData.bridgeActive=false;}
+      this.tileMeshes.push(tile); this.tileGroup.add(tile);
+    }
+    this.scene.add(this.tileGroup);
+
+    this.block={x:lv.start.x,z:lv.start.z,orientation:'standing'};
+    this._buildBlock(); this._snap();
+
+    // Goal particles
+    this._goalFx(lv.goal.x-cx, lv.goal.z-cz);
+
+    const cd=Math.max(rows,cols)*1.1+4;
+    this.camera.position.set(cd*.75,cd*.9,cd*.75);
+    this.camera.lookAt(0,-1,0);
+
+    // Animate tiles in
+    this.tileMeshes.forEach((tile,idx)=>{
+      const ty=tile.position.y; tile.position.y=-8-Math.random()*5;
+      tile.userData.at=ty; tile.userData.ad=idx*30+Math.random()*100;
+      tile.userData.as=performance.now(); tile.userData.anim=true;
+    });
+  }
+
+  _tile(type) {
+    const g=new THREE.BoxGeometry(.95,TILE_H,.95);
+    const C={1:[0x1a2a3a,0x0a1520,.1],2:[0x003322,0x00ff88,.5],3:[0x3a1a1a,0xff4422,.2],4:[0x2a2a0a,0xffcc00,.4],5:[0x1a1a3a,0x4444ff,.3],6:[0x1a1a3a,0x4444ff,.3],7:[0x2a0a22,0xff00aa,.4]};
+    const[c,e,ei]=C[type]||C[1];
+    const mt=new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:ei,roughness:.3,metalness:.7});
+    const ms=new THREE.Mesh(g,mt); ms.castShadow=true; ms.receiveShadow=true;
+    const ec=type===2?0x00ff88:type===3?0xff4422:type===4?0xffcc00:0x00f0ff;
+    const em=new THREE.Mesh(new THREE.BoxGeometry(.97,.02,.97),new THREE.MeshBasicMaterial({color:ec,transparent:true,opacity:type===2?.8:.15}));
+    em.position.y=TILE_H/2+.01; ms.add(em);
+    if(type===7){ // heavy switch: glowing X marker (only triggers when the block stands on it)
+      const xm=new THREE.MeshBasicMaterial({color:0xff00aa,transparent:true,opacity:.9});
+      [Math.PI/4,-Math.PI/4].forEach(r=>{const bar=new THREE.Mesh(new THREE.BoxGeometry(.7,.01,.1),xm);bar.position.y=TILE_H/2+.022;bar.rotation.y=r;ms.add(bar);});
+    }
+    return ms;
+  }
+
+  _buildBlock() {
+    if(this.blockPivot)this.scene.remove(this.blockPivot);
+    this.blockPivot=new THREE.Group();   // the block as a rigid body: position = its centre, quaternion = its true rotation
+    this.blockInner=new THREE.Group();   // holds the visuals
+    this.blockPivot.add(this.blockInner);
+
+    const g=new THREE.BoxGeometry(BLOCK_W,BLOCK_H,BLOCK_W);
+    const mt=new THREE.MeshStandardMaterial({color:0x1a0a2a,emissive:0x6600ff,emissiveIntensity:.3,roughness:.2,metalness:.8});
+    const ms=new THREE.Mesh(g,mt); ms.castShadow=true; this.blockInner.add(ms);
+    this.blockInner.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x00f0ff,transparent:true,opacity:.6})));
+
+    const gm=new THREE.MeshBasicMaterial({color:0x8844ff,transparent:true,opacity:.1,side:THREE.DoubleSide});
+    const fg=new THREE.PlaneGeometry(.7,1.5);
+    [{p:[0,0,HW],r:[0,0,0]},{p:[0,0,-HW],r:[0,Math.PI,0]},{p:[HW,0,0],r:[0,Math.PI/2,0]},{p:[-HW,0,0],r:[0,-Math.PI/2,0]}].forEach(f=>{
+      const pl=new THREE.Mesh(fg,gm); pl.position.set(...f.p); pl.rotation.set(...f.r); this.blockInner.add(pl);
+    });
+    // remember each material's designed look so a fade-out can always be undone exactly
+    this.blockInner.children.forEach(c=>{c.userData.op=c.material.opacity;c.userData.tr=c.material.transparent;});
+
+    this.scene.add(this.blockPivot);
+  }
+
+  // half-size of the block along x, y, z for an orientation
+  _ext(o){return o==='standing'?new THREE.Vector3(HW,HH,HW):o==='lyingX'?new THREE.Vector3(HH,HW,HW):new THREE.Vector3(HW,HW,HH);}
+  // world-space centre of the block resting in a logical state
+  _center(s){const e=this._ext(s.orientation);return new THREE.Vector3(s.x+(s.orientation==='lyingX'?.5:0)-this.co.x, REST_Y+e.y, s.z+(s.orientation==='lyingZ'?.5:0)-this.co.z);}
+  _cellsOf(s){const{x,z,orientation:o}=s;return o==='standing'?[{x,z}]:o==='lyingX'?[{x,z},{x:x+1,z}]:[{x,z},{x,z:z+1}];}
+  _restoreLook(){this.blockInner.scale.set(1,1,1);this.blockInner.children.forEach(c=>{c.material.opacity=c.userData.op;c.material.transparent=c.userData.tr;if(c.material.emissive)c.material.emissiveIntensity=.3;});}
+
+  // ─── SNAP: instantly place the block in its logical state (level start / undo) ───
+  _snap() {
+    const o=this.block.orientation;
+    this.blockPivot.position.copy(this._center(this.block));
+    this.blockPivot.quaternion.setFromEuler(new THREE.Euler(o==='lyingZ'?Math.PI/2:0,0,o==='lyingX'?Math.PI/2:0));
+    this.blockInner.position.set(0,0,0); this.blockInner.quaternion.identity();
+    this._restoreLook();
+  }
+
+  // Round the rotation to an exact multiple of 90° so tiny float errors never build up over many rolls.
+  _squareUp(){
+    const m=new THREE.Matrix4().makeRotationFromQuaternion(this.blockPivot.quaternion);
+    for(let i=0;i<16;i++)m.elements[i]=Math.round(m.elements[i]);
+    this.blockPivot.quaternion.setFromRotationMatrix(m);
+  }
+
+  // The bottom edge the block tips over when rolling in `dir`: the leading edge of its own footprint.
+  _rollPivot(dir,orientation){
+    const d=DIRV[dir], e=this._ext(orientation), c=this.blockPivot.position;
+    return {pivot:new THREE.Vector3(c.x+d.x*e.x, REST_Y, c.z+d.z*e.z), axis:new THREE.Vector3(0,1,0).cross(d).normalize()};
+  }
+
+  // Rigidly rotate the block by `total` radians about the horizontal line through `pivot` along `axis`.
+  // Every point keeps its distance to that edge, so nothing ever dips below it into a tile.
+  // `slide` is an optional extra horizontal shift spread across the motion.
+  _tip(pivot,axis,total,dur,ease,slide,onDone){
+    const id=this.animId, c0=this.blockPivot.position.clone(), q0=this.blockPivot.quaternion.clone();
+    const r0=c0.clone().sub(pivot), qa=new THREE.Quaternion(), t0=performance.now();
+    const step=()=>{
+      if(id!==this.animId)return;                      // level was restarted mid-animation
+      const t=Math.min((performance.now()-t0)/dur,1), e=ease(t);
+      qa.setFromAxisAngle(axis,total*e);
+      this.blockPivot.position.copy(r0).applyQuaternion(qa).add(pivot);
+      if(slide)this.blockPivot.position.addScaledVector(slide,e);
+      this.blockPivot.quaternion.copy(qa).multiply(q0);
+      if(t<1)requestAnimationFrame(step); else if(onDone)onDone();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // ═══════════════════════════════════════════
+  //  ROLL — tip 90° over the block's own leading bottom edge
+  // ═══════════════════════════════════════════
+  _roll(dir, prev, next, onDone) {
+    const {pivot,axis}=this._rollPivot(dir,prev.orientation);
+    // Tiles sit 1.0 apart but the block is only 0.88 wide, so a pure tip lands a little short.
+    // Spread that small gap across the roll as a gentle slide so the block arrives exactly on its tiles.
+    const landed=this.blockPivot.position.clone().sub(pivot).applyAxisAngle(axis,Math.PI/2).add(pivot);
+    const slide=this._center(next).sub(landed); slide.y=0;
+    this.isAnimating=true;
+    this._tip(pivot,axis,Math.PI/2,ROLL_MS,ROLL_EASE,slide,()=>{
+      this.blockPivot.position.copy(this._center(next));
+      this._squareUp();
+      this.isAnimating=false; audio.play('land'); onDone();
+    });
+  }
+
+  // ═══════════════════════════════════════════
+  //  FALL — the block goes over the edge the way a real one would
+  // ═══════════════════════════════════════════
+  _fall(dir, prev, next) {
+    this.gameActive=false;
+    const cells=this._cellsOf(next), ok=cells.map(c=>this._valid(c.x,c.z));
+    if(ok.includes(true)){
+      // Half lands on the board, half hangs over the void: finish the roll, then tip off over the board's edge.
+      const A=cells[ok.indexOf(true)], B=cells[ok.indexOf(false)], id=this.animId;
+      this._roll(dir,prev,next,()=>setTimeout(()=>{
+        if(id!==this.animId)return;
+        const d=new THREE.Vector3(B.x-A.x,0,B.z-A.z);
+        const pivot=new THREE.Vector3((A.x+B.x)/2-this.co.x, REST_Y, (A.z+B.z)/2-this.co.z);
+        this._tipOff(pivot,new THREE.Vector3(0,1,0).cross(d).normalize(),1.25,340);
+      },70));
+    } else {
+      // Nothing to land on: keep turning over the same edge, past where it would have landed, and drop.
+      const {pivot,axis}=this._rollPivot(dir,prev.orientation);
+      this._tipOff(pivot,axis,1.8,400);
+    }
+  }
+
+  // Tip over an edge with gravity speeding it up, then let go with the speed and spin it had at that moment.
+  _tipOff(pivot,axis,total,dur){
+    audio.play('fall'); this.isAnimating=true;
+    this._tip(pivot,axis,total,dur,t=>t*t,null,()=>{
+      const w=axis.clone().multiplyScalar(total*2/(dur/1000));                       // angular velocity at release
+      const v=new THREE.Vector3().crossVectors(w,this.blockPivot.position.clone().sub(pivot)); // matching linear velocity
+      this._freefall(v,w.multiplyScalar(.7));
+    });
+  }
+
+  // Simple rigid-body freefall: gravity on position, constant spin, fade out, then the FALLEN screen.
+  _freefall(v,w){
+    const id=this.animId, g=26, q=new THREE.Quaternion(), t0=performance.now(); let last=t0;
+    const step=()=>{
+      if(id!==this.animId)return;
+      const now=performance.now(), dt=Math.min((now-last)/1000,.05); last=now;
+      v.y-=g*dt; this.blockPivot.position.addScaledVector(v,dt);
+      const wl=w.length(); if(wl>1e-4){q.setFromAxisAngle(w.clone().divideScalar(wl),wl*dt);this.blockPivot.quaternion.premultiply(q);}
+      const f=Math.min((now-t0)/1400,1);
+      this.blockInner.children.forEach(c=>{c.material.transparent=true;c.material.opacity=c.userData.op*(1-f*.85);});
+      if(this.blockPivot.position.y>-20)requestAnimationFrame(step);
+      else setTimeout(()=>{if(id===this.animId)showOverlay('gameover');},200);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // ─── Fragile tile breaks under the standing block: brief shudder, then it drops straight through ───
+  _fragileFall() {
+    audio.play('fall'); audio.play('crack');
+    const id=this.animId, c=this.blockPivot.position.clone(), t0=performance.now();
+    const shake=()=>{
+      if(id!==this.animId)return;
+      const t=(performance.now()-t0)/180;
+      if(t<1){this.blockPivot.position.set(c.x+Math.sin(t*40)*.02,c.y,c.z+Math.cos(t*33)*.02);requestAnimationFrame(shake);}
+      else{this.blockPivot.position.copy(c);this._freefall(new THREE.Vector3(),new THREE.Vector3((Math.random()-.5)*1.2,0,(Math.random()-.5)*1.2));}
+    };
+    requestAnimationFrame(shake);
+  }
+
+  // ─── Win: the goal tile sinks like a lift and carries the block down with it (no passing through tiles) ───
+  _win() {
+    const id=this.animId, goal=this.tileMeshes.find(t=>t.userData.type===2);
+    const sy=this.blockPivot.position.y, gy=goal?goal.position.y:0, t0=performance.now();
+    const anim=()=>{
+      if(id!==this.animId)return;
+      const t=Math.min((performance.now()-t0)/1100,1), drop=2.6*t*t;
+      this.blockPivot.position.y=sy-drop; if(goal)goal.position.y=gy-drop;
+      this.blockInner.children.forEach(c=>{if(c.material.emissive)c.material.emissiveIntensity=.3+t*2.2;});
+      if(t<1)requestAnimationFrame(anim);
+    };
+    anim();
+  }
+
+  // ═══════════════════════════════════════════
+  //  INPUT HANDLING
+  // ═══════════════════════════════════════════
+  handleInput(dir) {
+    if (!this.gameActive) return;
+    if (this.isAnimating) { this.queued = dir; return; }   // remember one quick tap instead of dropping it
+    audio.init();
+
+    const prev = {...this.block};
+    const prevGrid = this.gridState.map(r=>[...r]);
+    const prevBridges = {...this.bridgeStates};
+
+    let {x,z,orientation} = this.block;
+
+    switch(dir){
+      case'up':    if(orientation==='standing'){z-=2;orientation='lyingZ';}else if(orientation==='lyingX'){z-=1;}else{z-=1;orientation='standing';} break;
+      case'down':  if(orientation==='standing'){z+=1;orientation='lyingZ';}else if(orientation==='lyingX'){z+=1;}else{z+=2;orientation='standing';} break;
+      case'left':  if(orientation==='standing'){x-=2;orientation='lyingX';}else if(orientation==='lyingX'){x-=1;orientation='standing';}else{x-=1;} break;
+      case'right': if(orientation==='standing'){x+=1;orientation='lyingX';}else if(orientation==='lyingX'){x+=2;orientation='standing';}else{x+=1;} break;
+    }
+
+    const ns = {x,z,orientation};
+    this.block = ns;
+    const cells = this._cells();
+    const valid = cells.every(c=>this._valid(c.x,c.z));
+
+    this.moveHistory.push({block:prev,grid:prevGrid,bridges:prevBridges});
+    this.moves++;
+    document.getElementById('moves-display').textContent = this.moves;
+
+    if (!valid) {
+      this.block = prev;
+      audio.play('move');
+      this._fall(dir, prev, ns);
+      return;
+    }
+
+    audio.play('move');
+    this._roll(dir, prev, ns, () => {
+      this._checkSwitches(cells);
+      this._postMove(cells, ns);
+      const q = this.queued; this.queued = null;
+      if (q && this.gameActive) this.handleInput(q);
+    });
+  }
+
+  _postMove(cells, state) {
+    if(!this.gameActive)return;
+    const lv=LEVELS[this.currentLevel];
+    if(state.orientation==='standing'&&state.x===lv.goal.x&&state.z===lv.goal.z){
+      this.gameActive=false; audio.play('win'); this._win();
+      setTimeout(()=>this._complete(),1200); return;
+    }
+    if(state.orientation==='standing'){
+      const t=this.gridState[state.z]?.[state.x];
+      if(t===3){
+        this.gameActive=false;
+        this._removeTile(state.x,state.z);
+        this.gridState[state.z][state.x]=0;
+        const id=this.animId;setTimeout(()=>{if(id===this.animId)this._fragileFall();},150);
+      }
+    }
+  }
+
+  _cells(){const{x,z,orientation}=this.block;switch(orientation){case'standing':return[{x,z}];case'lyingX':return[{x,z},{x:x+1,z}];case'lyingZ':return[{x,z},{x,z:z+1}];}}
+  _valid(x,z){if(z<0||z>=this.gridState.length||x<0||x>=this.gridState[0].length)return false;const t=this.gridState[z][x];if(!t)return false;if(t===5)return!!this.bridgeStates[x+','+z];return true;}
+
+  _checkSwitches(cells){
+    const lv=LEVELS[this.currentLevel]; if(!lv.switches)return;
+    const standing=cells.length===1;
+    cells.forEach(c=>{lv.switches.forEach(sw=>{
+      if(sw.x===c.x&&sw.z===c.z){
+        if(this.gridState[sw.z][sw.x]===7&&!standing)return; // heavy switch needs the full weight
+        sw.bridges.forEach(b=>{const k=b[0]+','+b[1];this.bridgeStates[k]=!this.bridgeStates[k];this._toggleBridge(b[0],b[1],this.bridgeStates[k]);});
+        audio.play('switch');
+        const tile=this.tileMeshes.find(t=>t.userData.gridX===sw.x&&t.userData.gridZ===sw.z);
+        if(tile){tile.material.emissiveIntensity=1.5;setTimeout(()=>{tile.material.emissiveIntensity=.4;},300);}
+      }
+    });});
+  }
+
+  _toggleBridge(x,z,on){
+    const tile=this.tileMeshes.find(t=>t.userData.gridX===x&&t.userData.gridZ===z);if(!tile)return;
+    if(on){tile.visible=true;tile.userData.bridgeActive=true;tile.position.y=-3;const s=performance.now();const a=()=>{const t=Math.min((performance.now()-s)/400,1);tile.position.y=-3+3*(1-Math.pow(1-t,3));if(t<1)requestAnimationFrame(a);};a();}
+    else{tile.userData.bridgeActive=false;const s=performance.now();const a=()=>{const t=Math.min((performance.now()-s)/400,1);tile.position.y=-3*t;if(t<1)requestAnimationFrame(a);else tile.visible=false;};a();}
+  }
+
+  _removeTile(x,z){
+    const tile=this.tileMeshes.find(t=>t.userData.gridX===x&&t.userData.gridZ===z);if(!tile)return;
+    const s=performance.now(),sy=tile.position.y;
+    const a=()=>{const t=Math.min((performance.now()-s)/600,1);tile.position.y=sy-5*t*t;
+    tile.children.forEach(c=>{if(c.material){c.material.transparent=true;c.material.opacity=1-t;}});
+    if(t<1)requestAnimationFrame(a);else{this.tileGroup.remove(tile);this.tileMeshes=this.tileMeshes.filter(m=>m!==tile);}};a();
+  }
+
+  undoMove(){
+    if(!this.moveHistory.length||this.isAnimating||!this.gameActive)return;
+    const l=this.moveHistory.pop();this.block=l.block;this.gridState=l.grid;this.bridgeStates=l.bridges;
+    this.moves--;document.getElementById('moves-display').textContent=this.moves;
+    this._rebuildTiles();this._snap();
+  }
+
+  _rebuildTiles(){
+    if(this.tileGroup)this.scene.remove(this.tileGroup);
+    this.tileMeshes=[];this.tileGroup=new THREE.Group();
+    const rows=this.gridState.length,cols=this.gridState[0].length,{x:cx,z:cz}=this.co;
+    for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
+      const t=this.gridState[z][x];if(!t)continue;
+      const tile=this._tile(t);tile.userData={gridX:x,gridZ:z,type:t};tile.position.set(x-cx,0,z-cz);
+      if(t===5){const k=x+','+z;if(!this.bridgeStates[k]){tile.visible=false;tile.userData.bridgeActive=false;}else tile.userData.bridgeActive=true;}
+      this.tileMeshes.push(tile);this.tileGroup.add(tile);
+    }
+    this.scene.add(this.tileGroup);
+  }
+
+  restartLevel(){hideAllOverlays();this.loadLevel(this.currentLevel);}
+
+  _complete(){
+    const par=LEVELS[this.currentLevel].par;
+    const stars=this.moves<=par?'★★★':this.moves<=par+3?'★★☆':'★☆☆';
+    document.getElementById('lc-stars').textContent=stars;
+    document.getElementById('lc-moves').textContent=this.moves;
+    document.getElementById('lc-par').textContent=par;
+    if(this.currentLevel+1<LEVELS.length){this.unlockedLevels=Math.max(this.unlockedLevels,this.currentLevel+2);localStorage.setItem('voxfall_unlocked',this.unlockedLevels);}
+    showOverlay('complete');
+  }
+
+  _goalFx(x,z){
+    if(this.goalParticles)this.scene.remove(this.goalParticles);
+    const n=30,g=new THREE.BufferGeometry(),p=new Float32Array(n*3);
+    for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2,r=.3+Math.random()*.2;p[i*3]=x+Math.cos(a)*r;p[i*3+1]=.3+Math.random()*1.5;p[i*3+2]=z+Math.sin(a)*r;}
+    g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    this.goalParticles=new THREE.Points(g,new THREE.PointsMaterial({color:0x00ff88,size:.12,transparent:true,opacity:.8,blending:THREE.AdditiveBlending}));
+    this.goalParticles.userData={gx:x,gz:z};this.scene.add(this.goalParticles);
+  }
+
+  onKey(e){
+    // Space/Enter press the main button of whichever screen is showing (Begin / Next Level / Try Again).
+    // Always preventDefault so a focused button can never be "clicked" by the browser behind our back.
+    if(e.key===' '||e.key==='Enter'){
+      e.preventDefault();
+      if(e.repeat)return;
+      const ov=document.querySelector('.overlay.active');
+      const btn=ov&&ov.querySelector('.overlay-btn');
+      if(btn)btn.click();
+      return;
+    }
+    if(document.querySelector('.overlay.active'))return; // no moving the block behind a menu
+    const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right'};
+    const d=m[e.key];
+    if(d){e.preventDefault();this.handleInput(d);const ids={up:'key-up',down:'key-down',left:'key-left',right:'key-right'};const el=document.getElementById(ids[d]);if(el)el.classList.add('active');}
+    if(e.key==='z'||e.key==='Z'){e.preventDefault();this.undoMove();}
+    if(e.key==='r'||e.key==='R'){e.preventDefault();this.restartLevel();}
+  }
+
+  onResize(){this.camera.aspect=innerWidth/innerHeight;this._frame();this.renderer.setSize(innerWidth,innerHeight);}
+
+  // On portrait touch screens the D-pad sits under the board, so shift the view up to keep the board clear of it.
+  _frame(){
+    const W=innerWidth,H=innerHeight;
+    if(H>W&&matchMedia('(any-pointer: coarse)').matches)this.camera.setViewOffset(W,H,0,H*0.14,W,H);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+
+  _loop(){
+    requestAnimationFrame(()=>this._loop());
+    const time=this.clock.getElapsedTime(), now=performance.now();
+
+    this.tileMeshes.forEach(tile=>{
+      if(tile.userData.anim){const el=now-tile.userData.as-tile.userData.ad;if(el>0){const t=Math.min(el/500,1);tile.position.y=-8+(tile.userData.at+8)*(1-Math.pow(1-t,3));if(t>=1)tile.userData.anim=false;}}
+    });
+
+    if(this.goalParticles){const p=this.goalParticles.geometry.attributes.position.array,{gx,gz}=this.goalParticles.userData;
+    for(let i=0;i<p.length/3;i++){const a=time*1.5+(i/(p.length/3))*Math.PI*2,r=.3+Math.sin(time*2+i)*.1;p[i*3]=gx+Math.cos(a)*r;p[i*3+1]=.3+(Math.sin(time*3+i*.5)*.5+.5)*1.2;p[i*3+2]=gz+Math.sin(a)*r;}
+    this.goalParticles.geometry.attributes.position.needsUpdate=true;}
+
+    if(this.bgP){this.bgP.rotation.y=time*.02;this.bgP.rotation.x=Math.sin(time*.01)*.05;}
+
+    if(this.blockInner&&this.gameActive&&!this.isAnimating){
+      this.blockInner.children.forEach(c=>{if(c.material&&c.material.emissive)c.material.emissiveIntensity=.3+Math.sin(time*3)*.1;});
+    }
+
+    this.renderer.render(this.scene,this.camera);
+  }
+}
+
+// ─── UI ───
+function showOverlay(id){hideAllOverlays();const el=document.getElementById('overlay-'+id);if(el)el.classList.add('active');if(id==='level-select')buildLevelGrid();}
+function hideAllOverlays(){document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('active'));}
+function buildLevelGrid(){const g=document.getElementById('level-grid');g.innerHTML='';LEVELS.forEach((_,i)=>{const b=document.createElement('div');b.className='level-btn';b.textContent=i+1;if(i<game.unlockedLevels){b.classList.add('unlocked');if(i===game.currentLevel)b.classList.add('current');b.onclick=()=>{hideAllOverlays();game.loadLevel(i);};}else{b.classList.add('locked');b.textContent='🔒';}g.appendChild(b);});}
+function startGame(){hideAllOverlays();audio.init();game.loadLevel(0);}
+function nextLevel(){
+  const n=game.currentLevel+1;
+  if(n>=LEVELS.length){showOverlay('start');return;}
+  if(n>=game.unlockedLevels)return; // never skip into a level you haven't unlocked
+  hideAllOverlays();game.loadLevel(n);
+}
+// Buttons must not keep keyboard focus, or Space would re-click them after their overlay closes.
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur();});
+
+const game = new Game();
+</script>
+</body>
+</html>
